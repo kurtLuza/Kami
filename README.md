@@ -32,38 +32,3 @@ Change them in the admin (`/admin/`, **Rule settings**) without touching code. T
 | Fix John's clock-in to 9:05 | Lateness removed, 8.5 hrs |
 
 **Reset demo data** at the bottom of each page restores the samples and default rules. The data is shared by everyone using the same site.
-
-## Run locally
-
-Requires [uv](https://docs.astral.sh/uv/).
-
-```bash
-uv sync
-uv run python manage.py migrate
-uv run python manage.py seed
-uv run python manage.py changepassword demo   # set the admin password
-uv run python manage.py runserver
-```
-
-Open http://127.0.0.1:8000/.
-
-## Test
-
-```bash
-uv run python manage.py test attendance
-```
-
-## Deploy
-
-`render.yaml` is a Render Blueprint. During setup, enter a `DEMO_PASSWORD` for the `demo` admin account. On the free plan the site sleeps when idle, so the first visit can take about a minute, and data resets when the service restarts.
-
-## Code layout
-
-- `attendance/rules.py`: the calculation, plain Python.
-- `attendance/services.py`: manager decisions applied to the calculation.
-- `attendance/views.py`, `templates/`, `static/`: the screens.
-- `attendance/seed.py`: sample data.
-
-## Limits
-
-This is a prototype: no logins on the main screens, one work day, no overnight shifts, rest days or holidays, and no live payroll integration.
