@@ -1,0 +1,39 @@
+{% load timefmt %}<button type="button" class="view-pay" popovertarget="pay-{{ ev.record.pk }}">View pay details<span class="sr-only">, {{ ev.record.employee.name }}</span></button>
+<div id="pay-{{ ev.record.pk }}" class="pay-card" popover role="dialog" aria-label="Pay details for {{ ev.record.employee.name }}">
+<div class="pay-head">
+<div><strong>{{ ev.record.employee.name }}</strong><span>{{ ev.record.employee.site.name }} site · {{ work_date|date:"j M Y" }}</span></div>
+<button type="button" popovertarget="pay-{{ ev.record.pk }}" popovertargetaction="hide">Close</button>
+</div>
+
+<div class="punches">
+<div><span>Clock in</span><strong>{{ ev.clock_in|clock|default:"Missing" }}</strong></div>
+<div><span>Clock out</span><strong>{{ ev.clock_out|clock|default:"Missing" }}</strong></div>
+</div>
+{% if ev.record.is_adjusted %}<p class="notice">Times were corrected. Originally {{ ev.record.clock_in|clock|default:"missing" }} to {{ ev.record.clock_out|clock|default:"missing" }}.</p>{% endif %}
+
+<h3>How pay is worked out</h3>
+{% if ev.result.computable %}
+<dl>
+<div><dt>Normal work day <small>{{ rules.shift_start|clock }} to {{ rules.shift_end|clock }}, lunch not paid</small></dt><dd>{{ shift_minutes|duration }}</dd></div>
+<div{% if ev.result.late %} class="minus"{% endif %}><dt>Late <small>{% if ev.result.late %}counted from {{ rules.shift_start|clock }}{% else %}on time, or within the {{ rules.grace_minutes }}-minute grace{% endif %}</small></dt><dd>{% if ev.result.late %}−{% endif %}{{ ev.result.late|duration }}</dd></div>
+<div{% if ev.result.early %} class="minus"{% endif %}><dt>Left early</dt><dd>{% if ev.result.early %}−{% endif %}{{ ev.result.early|duration }}</dd></div>
+<div{% if ev.result.ot %} class="plus"{% endif %}><dt>Overtime <small>{% if ev.result.raw_ot %}{{ ev.result.raw_ot|duration }} after {{ rules.ot_start|clock }}, counted in {{ rules.ot_block_minutes }}-minute blocks{% else %}none after {{ rules.ot_start|clock }}{% endif %}</small></dt><dd>{% if ev.result.ot %}+{% endif %}{{ ev.result.ot|duration }}</dd></div>
+{% for flag in ev.flags %}{% if flag.decision.action == "reject" %}
+<div class="{% if flag.type == 'UNUSUAL_OT' %}minus{% else %}plus{% endif %}"><dt>{% if flag.type == "UNUSUAL_OT" %}Overtime not approved{% else %}{{ flag.label }} waived by manager{% endif %} <small>{{ flag.decision.reason }}</small></dt><dd>{% if flag.type == "UNUSUAL_OT" %}−{% else %}+{% endif %}{{ flag.minutes|duration }}</dd></div>
+{% endif %}{% endfor %}
+</dl>
+{% else %}
+<p class="notice">Pay cannot be calculated from these times: {% for flag in ev.flags %}{{ flag.label }}{% endfor %}.</p>
+{% endif %}
+
+<div class="total{% if ev.status == 'pending' %} waiting{% endif %}">
+{% if ev.status != "pending" %}<span>Payable hours</span><strong>{{ ev.payable|hours }} hrs</strong><small>{{ ev.payable|duration }} · ready for payroll</small>
+{% elif ev.result.computable %}<span>Payable if approved as shown</span><strong>{{ ev.result.regular|add:ev.result.ot|hours }} hrs</strong><small>Waiting for your decision</small>
+{% else %}<span>Payable hours</span><strong>Pending</strong><small>Correct the times or decide this day</small>{% endif %}
+</div>
+
+{% with entries=ev.record.logs.all %}{% if entries %}
+<h3>History</h3>
+<ul>{% for entry in entries %}<li><span>{{ entry.created_at|date:"j M, H:i" }}</span>{{ entry.message }}</li>{% endfor %}</ul>
+{% endif %}{% endwith %}
+</div>

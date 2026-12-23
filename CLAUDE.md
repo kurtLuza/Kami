@@ -2,9 +2,36 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Status
+## Commands
 
-No code yet: no stack, build, lint or test commands have been chosen. Add the commands and architecture here once they exist.
+```bash
+uv sync                                   # install
+uv run python manage.py migrate && uv run python manage.py seed
+uv run python manage.py runserver
+uv run python manage.py test attendance   # all tests
+uv run python manage.py test attendance.tests.test_rules.CalculateTests.test_grace_boundary
+uv run python manage.py seed --reset      # restore sample data and default rules
+uv export --no-hashes --no-emit-project -o requirements.txt   # after changing dependencies; Render installs from it
+```
+
+No linter is configured. With `.venv` activated, plain `python manage.py …` also works.
+
+Do not add a `.python-version` file: the owner's pyenv prompt hook then puts pyenv's `python` ahead of `.venv`. The version is pinned in `pyproject.toml` and `render.yaml`.
+
+The owner runs the dev server. Do not start it unless asked.
+
+## Architecture
+
+Django 5.2, one app (`attendance`), SQLite, deployed to Render with `render.yaml`.
+
+- `rules.py` is pure Python: punches plus rules (minutes from midnight) give late, early, OT, regular minutes and flags.
+- `services.py` applies manager decisions to those results. **Nothing calculated is stored.** A `Decision` counts only while the flag still has the same number of minutes, so rule or punch changes reopen it.
+- `AttendanceRecord` keeps original punches; a manager correction goes in `adjusted_*` with a reason. A new punch (Attendance page or admin) overwrites the originals and clears decisions.
+- `views.py` and templates only display and post; rules are edited in the admin.
+- The demo database is shared, so forms post what the page showed and the server refuses a mismatch: `shown-in-*`/`shown-out-*` on Attendance, `minutes` on decision buttons. Keep this when changing those forms.
+- `seed.py` holds the sample records and the limited `demo` admin account. Its password comes from the `DEMO_PASSWORD` env var (or is set by hand with `changepassword demo`); never put it in the code or the UI; several tests depend on specific sample names.
+- Front-end conventions: `docs/frontend-architecture.md`. The only JavaScript is `static/attendance/rows.js` (disables unchanged rows' Save button); pages must still work without it.
+- Design and assumptions: `.claude/superpowers/specs/`. Submission text: `docs/SUBMISSION.md`.
 
 ## What this project is
 

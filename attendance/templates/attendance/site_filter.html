@@ -1,0 +1,4 @@
+<form method="get" class="filter">
+<label>Site <select name="site"><option value="">All sites</option>{% for site in sites %}<option value="{{ site.pk }}"{% if site.pk == site_id %} selected{% endif %}>{{ site.name }}</option>{% endfor %}</select></label>
+<button>Filter</button>
+</form>

@@ -1,0 +1,22 @@
+{% extends "attendance/base.html" %}{% load timefmt %}
+{% block title %}Payroll output{% endblock %}
+{% block subtitle %}Everyone’s result for the day, with the manager’s decision.{% endblock %}
+{% block content %}
+<section>
+<div class="toolbar"><p>Everyone’s result. {{ ready_count }} of {{ total_count }} go to payroll. {% if pending_count %}{{ pending_count }} are waiting for review and are not in the CSV. <a href="{% url 'exceptions' %}">Review them</a>.{% else %}Everyone is included.{% endif %}</p><a class="btn-link" href="{% url 'payroll_csv' %}">Download CSV</a></div>
+<div class="scroll"><table>
+<thead><tr><th>Employee</th><th>Clock In</th><th>Clock Out</th><th>Late</th><th>OT</th><th>Manager decision</th><th>Payable</th></tr></thead>
+<tbody>
+{% for ev in page %}<tr id="record-{{ ev.record.pk }}">
+<td><span class="name">{{ ev.record.employee.name }}</span> <span class="small">{{ ev.record.employee.site.name }}</span>{% include "attendance/details.html" %}</td>
+<td data-label="Clock In" class="nowrap">{{ ev.clock_in|clock|default:"-" }}</td><td data-label="Clock Out" class="nowrap">{{ ev.clock_out|clock|default:"-" }}</td>
+<td data-label="Late" class="nowrap">{% if not ev.result.computable %}-{% elif ev.result.late %}{{ ev.result.late|duration }}{% else %}0{% endif %}</td>
+<td data-label="OT" class="nowrap">{% if not ev.result.computable %}-{% elif ev.status == "pending" %}{% if ev.result.ot %}{{ ev.result.ot|duration }}{% else %}0{% endif %}{% elif ev.ot %}{{ ev.ot|duration }}{% else %}0{% endif %}</td>
+<td data-label="Manager decision">{% include "attendance/verdict.html" %}
+{% if ev.status == "approved" %}<form method="post" action="{% url 'reopen' ev.record.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="change">Change decision</button></form>{% endif %}</td>
+<td data-label="Payable" class="nowrap">{% if ev.status == "pending" %}<span class="pend">Pending</span><div class="small">not sent yet</div>{% else %}<b>{{ ev.payable|hours }} hrs</b>{% endif %}</td>
+</tr>{% if ev.notice %}<tr class="row-note"><td colspan="7"><div class="msg {{ ev.notice.level_tag }}" role="alert">{{ ev.notice }}</div></td></tr>{% endif %}{% empty %}<tr><td colspan="7">No records.</td></tr>{% endfor %}
+</tbody></table></div>
+{% include "attendance/pager.html" %}
+</section>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Keeping</title>
+<link rel="icon" type="image/svg+xml" href="{% static 'attendance/logo.svg' %}">
+<link rel="stylesheet" href="{% static 'attendance/app.css' %}">
+</head>
+<body>
+<header class="topbar">
+<button type="button" popovertarget="side" aria-label="Open menu">☰ Menu</button>
+<span>Time Keeping</span>
+</header>
+<nav id="side" class="side" popover aria-label="Main">
+<div class="logo"><img src="{% static 'attendance/logo.svg' %}" alt="" width="36" height="36"><div>Time Keeping</div></div>
+<div class="links">
+<a href="{% url 'attendance' %}"{% if active == "attendance" %} aria-current="page"{% endif %}>Attendance</a>
+<a href="{% url 'exceptions' %}"{% if active == "exceptions" %} aria-current="page"{% endif %}>Exceptions<b>{{ pending_count }}</b></a>
+<a href="{% url 'payroll' %}"{% if active == "payroll" %} aria-current="page"{% endif %}>Payroll</a>
+</div>
+<p class="side-date">Work date<br><strong>{{ work_date|date:"j M Y" }}</strong></p>
+</nav>
+<div class="content">
+<main>
+<h1>{% block title %}{% endblock %}</h1>
+<p>{% block subtitle %}{% endblock %}</p>
+{% for message in notices %}<div class="msg {{ message.level_tag }}" role="status">{{ message }}</div>{% endfor %}
+<div class="tiles">
+<div class="tile"><strong>{{ total_count }}</strong> employees today<small>With clock records for this day</small></div>
+<div class="tile{% if pending_count %} todo{% endif %}"><strong>{{ pending_count }}</strong> waiting for review<small>{% if pending_count %}Need your decision before payroll{% else %}Nothing left to decide{% endif %}</small></div>
+<div class="tile done"><strong>{{ ready_count }}</strong> ready for payroll<small>Included in the CSV download</small></div>
+</div>
+{% block content %}{% endblock %}
+</main>
+<footer>
+<form method="post" action="{% url 'reset' %}">{% csrf_token %}<button>Reset demo data</button></form>
+<span>Prototype with sample data, shared by everyone testing it.</span>
+</footer>
+</div>
+</body>
+</html>

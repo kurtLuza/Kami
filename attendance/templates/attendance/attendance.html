@@ -1,0 +1,33 @@
+{% extends "attendance/base.html" %}{% load timefmt static %}
+{% block title %}Attendance{% endblock %}
+{% block subtitle %}Check today’s clock times. Problems are listed under Exceptions.{% endblock %}
+{% block content %}
+<div class="policy">
+<h2>How pay is calculated today</h2>
+<dl>
+<div><dt>Work day</dt><dd><b>{{ rules.shift_start|clock }} to {{ rules.shift_end|clock }}</b>Lunch {{ rules.lunch_start|clock }} to {{ rules.lunch_end|clock }} is not paid. A full day is {{ shift_minutes|hours }} hrs.</dd></div>
+<div><dt>Arriving late</dt><dd><b>On time until {{ on_time_until|clock }}</b>After that, every minute since {{ rules.shift_start|clock }} is deducted.</dd></div>
+<div><dt>Leaving early</dt><dd><b>Before {{ rules.shift_end|clock }}</b>Every missing minute is deducted.</dd></div>
+<div><dt>Overtime</dt><dd><b>Starts at {{ rules.ot_start|clock }}</b>Counted in {{ rules.ot_block_minutes }}-minute blocks. {% if rules.ot_round_up_from %}A leftover of {{ rules.ot_round_up_from }} minutes or more counts as a full block.{% else %}An unfinished block is not paid.{% endif %} {{ rules.unusual_ot_minutes|duration }} or more needs approval.</dd></div>
+</dl>
+</div>
+<section>
+<div class="toolbar"><p>Change a time (like 9:14 or 18:45), then press Save on that row (it turns green once something changes). Rows you have not saved are marked in yellow.</p>{% include "attendance/site_filter.html" %}</div>
+<div class="scroll"><table>
+<thead><tr><th>Employee</th><th>Clock In</th><th>Clock Out</th><th>Late</th><th>OT</th><th>Exception</th><th>Payable</th><th>Save</th></tr></thead>
+<tbody>
+{% for ev in page %}<tr id="record-{{ ev.record.pk }}">
+<td><span class="name">{{ ev.record.employee.name }}</span> <span class="small">{{ ev.record.employee.site.name }}</span>{% if ev.record.is_adjusted %}<div class="small">adjusted, was {{ ev.record.clock_in|clock|default:"-" }} / {{ ev.record.clock_out|clock|default:"-" }}</div>{% endif %}{% include "attendance/details.html" %}</td>
+<td data-label="Clock In"><input type="hidden" autocomplete="off" form="row-{{ ev.record.pk }}" name="shown-in-{{ ev.record.pk }}" value="{{ ev.clock_in|clock }}"><input type="hidden" autocomplete="off" form="row-{{ ev.record.pk }}" name="shown-out-{{ ev.record.pk }}" value="{{ ev.clock_out|clock }}"><input class="time" autocomplete="off" form="row-{{ ev.record.pk }}" name="in-{{ ev.record.pk }}" value="{{ ev.clock_in|clock }}" placeholder="-" aria-label="Clock in, {{ ev.record.employee.name }}"></td>
+<td data-label="Clock Out"><input class="time" autocomplete="off" form="row-{{ ev.record.pk }}" name="out-{{ ev.record.pk }}" value="{{ ev.clock_out|clock }}" placeholder="-" aria-label="Clock out, {{ ev.record.employee.name }}"></td>
+<td data-label="Late" class="nowrap">{% if not ev.result.computable %}-{% elif ev.result.late %}{{ ev.result.late|duration }}{% else %}0{% endif %}</td>
+<td data-label="OT" class="nowrap">{% if not ev.result.computable %}-{% elif ev.result.ot %}{{ ev.result.ot|duration }}{% else %}0{% endif %}</td>
+<td data-label="Exception">{% for flag in ev.flags %}<span class="chip">{{ flag.label }}</span>{% empty %}<span class="muted">None</span>{% endfor %}</td>
+<td data-label="Payable" class="nowrap">{% if ev.status != "pending" %}{{ ev.payable|hours }} hrs{% elif ev.result.computable %}{{ ev.result.regular|add:ev.result.ot|hours }} hrs<div class="small pend">not yet approved</div>{% else %}<span class="pend">Pending</span>{% endif %}</td>
+<td><form id="row-{{ ev.record.pk }}" data-row method="post" action="{% url 'punches' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="ok">Save<span class="sr-only"> {{ ev.record.employee.name }}</span></button></form></td>
+</tr>{% if ev.notice %}<tr class="row-note"><td colspan="8"><div class="msg {{ ev.notice.level_tag }}" role="alert">{{ ev.notice }}</div></td></tr>{% endif %}{% empty %}<tr><td colspan="8">No records.</td></tr>{% endfor %}
+</tbody></table></div>
+{% include "attendance/pager.html" %}
+</section>
+<script src="{% static 'attendance/rows.js' %}"></script>
+{% endblock %}

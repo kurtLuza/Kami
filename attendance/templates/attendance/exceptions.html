@@ -1,0 +1,49 @@
+{% extends "attendance/base.html" %}{% load timefmt %}
+{% block title %}Exceptions to review{% endblock %}
+{% block subtitle %}{{ page.paginator.count }} left. Decide each one before it can go to payroll.{% endblock %}
+{% block content %}
+<section>
+<div class="toolbar"><p>Approve, reject or adjust each one. Each button says what happens to pay. Rejecting or fixing times asks for a reason.</p>{% include "attendance/site_filter.html" %}</div>
+<div class="scroll"><table>
+<thead><tr><th>Employee</th><th>Problem</th><th>Manager decision</th></tr></thead>
+<tbody>
+{% for ev in page %}<tr id="record-{{ ev.record.pk }}">
+<td><span class="name">{{ ev.record.employee.name }}</span> <span class="small">{{ ev.record.employee.site.name }}</span><div class="small">{{ ev.clock_in|clock|default:"-" }} to {{ ev.clock_out|clock|default:"-" }}</div>{% include "attendance/details.html" %}</td>
+<td data-label="Problem">{% for flag in ev.flags %}<span class="chip">{{ flag.label }}{% if flag.minutes %} {{ flag.minutes|duration }}{% endif %}</span>{% endfor %}</td>
+<td data-label="Manager decision">
+<div class="decide">
+{% for flag in ev.flags %}
+{% if flag.decision %}<div class="small">{{ flag.label }}: {{ flag.decision.get_action_display }} saved</div>{% else %}
+<div class="actions">
+{% for option in flag.options %}
+{% if option.needs_reason %}
+<details class="choice reject" name="choice-{{ ev.record.pk }}"><summary>{{ option.label }}</summary>
+<form method="post" action="{% url 'decide' ev.record.pk %}">{% csrf_token %}
+<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="flag" value="{{ flag.type }}"><input type="hidden" name="action" value="{{ option.action }}"><input type="hidden" name="minutes" value="{{ flag.minutes }}">
+<label>Why are you rejecting this?<input class="why" name="reason" required maxlength="200"></label>
+<button class="danger">Confirm reject</button>
+</form></details>
+{% else %}
+<form method="post" action="{% url 'decide' ev.record.pk %}">{% csrf_token %}
+<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="flag" value="{{ flag.type }}"><input type="hidden" name="action" value="{{ option.action }}"><input type="hidden" name="minutes" value="{{ flag.minutes }}">
+<button class="ok">{{ option.label }}</button>
+</form>
+{% endif %}
+{% endfor %}
+</div>{% endif %}
+{% endfor %}
+<details class="choice" name="choice-{{ ev.record.pk }}"><summary>Fix the times</summary>
+<form method="post" action="{% url 'adjust' ev.record.pk %}">{% csrf_token %}
+<input type="hidden" name="next" value="{{ request.get_full_path }}">
+<label>Clock in<input class="time" name="in" value="{{ ev.clock_in|clock }}"></label>
+<label>Clock out<input class="time" name="out" value="{{ ev.clock_out|clock }}"></label>
+<label>Why are you changing it?<input class="why" name="reason" required maxlength="200"></label>
+<button class="ok">Save new times</button>
+</form></details>
+</div>
+</td>
+</tr>{% if ev.notice %}<tr class="row-note"><td colspan="3"><div class="msg {{ ev.notice.level_tag }}" role="alert">{{ ev.notice }}</div></td></tr>{% endif %}{% empty %}<tr><td colspan="3">Nothing left to review. <a href="{% url 'payroll' %}">Go to Payroll</a>.</td></tr>{% endfor %}
+</tbody></table></div>
+{% include "attendance/pager.html" %}
+</section>
+{% endblock %}

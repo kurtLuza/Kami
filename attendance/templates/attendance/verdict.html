@@ -1,0 +1,9 @@
+{% load timefmt %}{% for flag in ev.flags %}
+{% if not flag.decision %}<div class="verdict waiting">{{ flag.label }}: waiting for review</div>
+{% elif flag.type == "LATE" or flag.type == "EARLY" %}<div class="verdict">{{ flag.label }}: {% if flag.decision.action == "approve" %}<b>{{ flag.minutes|duration }} deducted</b>{% else %}<b>{{ flag.minutes|duration }} paid</b>, deduction waived{% endif %}</div>
+{% elif flag.type == "UNUSUAL_OT" %}<div class="verdict">Overtime {{ flag.minutes|duration }}: <b>{% if flag.decision.action == "approve" %}approved{% else %}not paid{% endif %}</b></div>
+{% elif flag.type == "ABSENT" %}<div class="verdict">Absence confirmed: <b>paid 0</b></div>
+{% else %}<div class="verdict">{{ flag.label }}, day rejected: <b>paid 0</b></div>{% endif %}
+{% if flag.decision.reason %}<div class="small">“{{ flag.decision.reason }}”</div>{% endif %}
+{% empty %}<div class="verdict">No issue</div>{% endfor %}
+{% if ev.record.is_adjusted %}<div class="small">Times corrected: “{{ ev.record.adjust_reason }}”</div>{% endif %}
