@@ -13,7 +13,7 @@ from . import services
 from .models import RuleSettings, Site
 from .rules import calculate
 from .seed import WORK_DATE, seed
-from .timeutil import clock, hours, parse_time, to_minutes
+from .timeutil import clock, hours, parse_shift, to_minutes
 
 
 def _site_id(request):
@@ -145,7 +145,7 @@ def punches(request):
             continue
         last = record
         try:
-            clock_in, clock_out = (parse_time(value) for value in typed)
+            clock_in, clock_out = parse_shift(*typed)
         except ValueError as error:
             messages.error(request, f"{record.employee.name}: {error} Not saved.", extra_tags=_tag(record))
             continue
@@ -189,8 +189,7 @@ def adjust(request, pk):
     if not record:
         return _gone(request)
     try:
-        clock_in = parse_time(request.POST.get("in"))
-        clock_out = parse_time(request.POST.get("out"))
+        clock_in, clock_out = parse_shift(request.POST.get("in"), request.POST.get("out"))
         services.adjust(record, clock_in, clock_out, request.POST.get("reason", ""))
     except (ValueError, services.DecisionError) as error:
         messages.error(request, f"{record.employee.name}: {error} Not saved.", extra_tags=_tag(record))

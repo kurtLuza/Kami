@@ -36,3 +36,16 @@ def duration(minutes):
         return f"{rest} min"
     text = "1 hr" if whole == 1 else f"{whole} hrs"
     return f"{text} {rest} min" if rest else text
+
+
+def parse_shift(clock_in_text, clock_out_text):
+    """Parse a typed pair. A clock-out that is not after the clock-in is refused, not saved."""
+    clock_in, clock_out = parse_time(clock_in_text), parse_time(clock_out_text)
+    if clock_in and clock_out and clock_out <= clock_in:
+        message = f"Clock-out {clock(clock_out)} is not after clock-in {clock(clock_in)}. Overtime into the next day is not allowed."
+        if clock_out.hour < 12:
+            later = clock_out.replace(hour=clock_out.hour + 12)
+            if later > clock_in:
+                message += f" Times are 24-hour: for the afternoon, type {clock(later)}."
+        raise ValueError(message)
+    return clock_in, clock_out

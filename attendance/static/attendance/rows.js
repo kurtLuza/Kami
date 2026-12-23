@@ -12,13 +12,24 @@ function refreshSaveButtons() {
 // Same rule the server applies, so a typo is shown under its row without reloading the page.
 var TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 function checkRow(form) {
-  var row = form.closest("tr"), bad = null;
+  var row = form.closest("tr"), bad = null, minutes = [], shown = [];
   Array.from(form.elements).forEach(function (field) {
     if (!field.classList.contains("time")) return;
     var value = field.value.trim(), wrong = value !== "" && !TIME.test(value);
     field.setAttribute("aria-invalid", wrong);
-    if (wrong) bad = value;
+    if (wrong) bad = "'" + value + "' is not a time. Use 24-hour H:MM, like 9:14 or 18:45.";
+    var parts = TIME.exec(value);
+    minutes.push(parts ? Number(parts[1]) * 60 + Number(parts[2]) : null);
+    shown.push(value);
   });
+  // Clock-out has to be after clock-in (the same rule the server applies).
+  if (bad === null && minutes.length === 2 && minutes[0] !== null && minutes[1] !== null && minutes[1] <= minutes[0]) {
+    bad = "Clock-out " + shown[1] + " is not after clock-in " + shown[0] + ". Overtime into the next day is not allowed.";
+    var later = minutes[1] + 720;
+    if (minutes[1] < 720 && later > minutes[0]) {
+      bad += " Times are 24-hour: for the afternoon, type " + Math.floor(later / 60) + ":" + ("0" + (later % 60)).slice(-2) + ".";
+    }
+  }
   var note = row.nextElementSibling;
   if (note && note.classList.contains("row-note")) note.remove();
   if (bad === null) return true;
@@ -29,7 +40,7 @@ function checkRow(form) {
   var message = cell.appendChild(document.createElement("div"));
   message.className = "msg error";
   message.setAttribute("role", "alert");
-  message.textContent = "'" + bad + "' is not a time. Use 24-hour H:MM, like 9:14 or 18:45.";
+  message.textContent = bad;
   row.after(note);
   return false;
 }

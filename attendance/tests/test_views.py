@@ -94,6 +94,15 @@ class ViewTests(TestCase):
         self.assertEqual(services.records().get(pk=maria).clock_out, parse_time("18:45"))
         self.assertEqual(services.records().get(pk=maria).logs.count(), 0)
 
+    def test_clock_out_before_clock_in_is_not_saved(self):
+        pk = self.pk("John")
+        response = self.client.post("/punches/", self.row(pk, "9:14", "19:12", "9:14", "2:12"), follow=True)
+        self.assertContains(response, "Overtime into the next day is not allowed")
+        self.assertContains(response, "for the afternoon, type 14:12")
+        self.client.post(f"/records/{pk}/adjust/", {"in": "9:14", "out": "9:14", "reason": "x"})
+        record = services.records().get(pk=pk)
+        self.assertEqual((record.effective_out, record.logs.count()), (parse_time("19:12"), 0))
+
     def test_pages_render(self):
         for url in ["/", "/?page=2", "/?page=abc&site=x", "/?site=99999999999999999999", "/exceptions/", "/payroll/"]:
             self.assertEqual(self.client.get(url).status_code, 200, url)
